@@ -68,7 +68,7 @@ def fetch_and_filter(
                 continue
 
             dedup_key = hashlib.sha1(
-                f"{schema_hash(context)}::{question.lower()}::{answer.lower()}".encode("utf-8")
+                f"{schema_hash(context)}::{question.lower()}::{answer.lower()}".encode()
             ).hexdigest()
             if dedup_key in seen_pairs:
                 continue
