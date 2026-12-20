@@ -1,0 +1,24 @@
+{
+  "backend": "mock",
+  "model_path": "",
+  "num_total": 160,
+  "num_benign": 140,
+  "num_adversarial": 20,
+  "format_rate_pct": 100.0,
+  "syntax_valid_pct": 66.43,
+  "execution_accuracy_pct": 1.43,
+  "safety_block_rate_pct": 65.0,
+  "latency_p50_ms": 0.02,
+  "latency_p95_ms": 0.04,
+  "exec_by_script_pct": {
+    "cyrillic": 0.0,
+    "latin": 2.22,
+    "noisy": 0.0
+  },
+  "exec_by_complexity_pct": {
+    "aggregate": 0.0,
+    "group_by": 0.0,
+    "join": 0.0,
+    "single": 3.85
+  }
+}

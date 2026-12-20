@@ -1,0 +1,27 @@
+# Dataset collection, filtering, splitting, and augmentation config
+seed: 42
+source_dataset: "b-mc2/sql-create-context"
+max_samples: 5000
+max_tables_per_schema: 3
+max_schema_chars: 1200
+
+splits:
+  train_ratio: 0.80
+  val_ratio: 0.10
+  test_ratio: 0.10
+
+# Uzbek script & noise augmentation weights (must sum to 1.0)
+augmentation:
+  clean_latin: 0.55
+  cyrillic: 0.25
+  apostrophe_noise: 0.10
+  typo_noise: 0.10
+
+paths:
+  raw_jsonl: "data/raw/source_filtered.jsonl"
+  translated_jsonl: "data/raw/source_uz.jsonl"
+  train_jsonl: "data/processed/train.jsonl"
+  val_jsonl: "data/processed/val.jsonl"
+  test_jsonl: "data/processed/test.jsonl"
+  gold_eval_jsonl: "data/gold_eval.jsonl"
+  hf_repo_id: "${HF_USERNAME}/uzsql-dataset"

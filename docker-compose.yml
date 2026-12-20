@@ -1,0 +1,9 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - UZSQL_MODEL_BACKEND=${UZSQL_MODEL_BACKEND:-mock}
+      - UZSQL_MODEL_PATH=${UZSQL_MODEL_PATH:-}
+    restart: unless-stopped
