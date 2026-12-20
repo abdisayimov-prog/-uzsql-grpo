@@ -43,7 +43,12 @@ def unmask_literals(text: str, placeholders: dict[str, str]) -> str:
             restored = restored.replace(key, value)
         else:
             idx = key.replace("__PH", "").replace("__", "")
-            restored = re.sub(rf"__\s*PH\s*{idx}\s*__", lambda _: value, restored, flags=re.IGNORECASE)
+            restored = re.sub(
+                rf"__\s*PH\s*{idx}\s*__",
+                lambda _, v=value: v,
+                restored,
+                flags=re.IGNORECASE,
+            )
     return restored
 
 
