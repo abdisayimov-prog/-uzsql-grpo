@@ -138,7 +138,7 @@ def _seed_schema_db(
                         is_pk=is_pk,
                         rng=rng,
                     )
-                    for cname, ctype, is_pk in zip(col_names, col_types, pk_flags)
+                    for cname, ctype, is_pk in zip(col_names, col_types, pk_flags, strict=True)
                 ]
                 rows.append(tuple(row_vals))
             conn.executemany(insert_sql, rows)
@@ -149,11 +149,13 @@ def _seed_schema_db(
 def _is_non_trivial_result(rows: list[tuple[Any, ...]], sql: str) -> bool:
     if not rows:
         return False
-    # Reject single zero count from COUNT(*) queries where WHERE missed all seeded rows
-    if len(rows) == 1 and len(rows[0]) == 1 and rows[0][0] in (0, 0.0, None):
-        if "count(" in sql.lower() or "sum(" in sql.lower():
-            return False
-    return True
+    # Reject single zero count from COUNT(*) / SUM(...) queries where WHERE missed all seeded rows
+    return not (
+        len(rows) == 1
+        and len(rows[0]) == 1
+        and rows[0][0] in (0, 0.0, None)
+        and ("count(" in sql.lower() or "sum(" in sql.lower())
+    )
 
 
 def build_grpo_dataset(

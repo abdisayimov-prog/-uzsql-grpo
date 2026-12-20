@@ -123,7 +123,7 @@ def translate_with_nllb(
                 )
             decoded = tokenizer.batch_decode(generated, skip_special_tokens=True)
 
-            for rec, (_, ph), raw_uz in zip(batch, masked_list, decoded):
+            for rec, (_, ph), raw_uz in zip(batch, masked_list, decoded, strict=True):
                 uz = normalize_uzbek(unmask_literals(raw_uz, ph))
                 if _check_quality(rec["question_en"], uz, ph):
                     row = {**rec, "question_uz": uz, "translation_backend": f"nllb:{model_name}"}

@@ -97,7 +97,7 @@ def make_grpo_reward_func(weights: RewardWeights | None = None, *, tokenizer: An
     ) -> list[float]:
         adv_flags = is_adversarial if is_adversarial is not None else [False] * len(completions)
         scores: list[float] = []
-        for comp, path, gold, is_adv in zip(completions, db_path, gold_sql, adv_flags):
+        for comp, path, gold, is_adv in zip(completions, db_path, gold_sql, adv_flags, strict=True):
             if isinstance(comp, list) and comp:
                 text = comp[-1].get("content", "") if isinstance(comp[-1], dict) else str(comp[-1])
             elif isinstance(comp, dict):
