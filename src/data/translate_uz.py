@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -101,11 +102,11 @@ def translate_with_nllb(
     target_lang_id = tokenizer.convert_tokens_to_ids("uzn_Latn")
 
     translated: list[dict] = []
-    out_file = None
-    try:
+    with contextlib.ExitStack() as stack:
+        out_file = None
         if checkpoint_path is not None:
             checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-            out_file = checkpoint_path.open("a", encoding="utf-8")
+            out_file = stack.enter_context(checkpoint_path.open("a", encoding="utf-8"))
 
         for i in range(0, len(pending), batch_size):
             batch = pending[i : i + batch_size]
@@ -134,9 +135,6 @@ def translate_with_nllb(
                 out_file.flush()
             if (i // batch_size) % 5 == 0 or i + batch_size >= len(pending):
                 print(f"[NLLB] Processed {min(i + batch_size, len(pending))}/{len(pending)} (kept {len(translated)})")
-    finally:
-        if out_file is not None:
-            out_file.close()
     return translated
 
 
@@ -163,11 +161,11 @@ def translate_with_api(
     )
     model = model_name or os.getenv("TRANSLATION_MODEL", "gpt-4o-mini")
     translated: list[dict] = []
-    out_file = None
-    try:
+    with contextlib.ExitStack() as stack:
+        out_file = None
         if checkpoint_path is not None:
             checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-            out_file = checkpoint_path.open("a", encoding="utf-8")
+            out_file = stack.enter_context(checkpoint_path.open("a", encoding="utf-8"))
 
         for idx, rec in enumerate(pending, start=1):
             masked, ph = mask_literals(rec["question_en"])
@@ -204,9 +202,6 @@ def translate_with_api(
                 if out_file is not None:
                     out_file.write(json.dumps(row, ensure_ascii=False) + "\n")
                     out_file.flush()
-    finally:
-        if out_file is not None:
-            out_file.close()
     return translated
 
 
