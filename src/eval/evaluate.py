@@ -20,6 +20,7 @@ def evaluate_model(
     *,
     backend: str = "mock",
     model_path: str = "",
+    predictions_path: Path | None = None,
 ) -> dict[str, Any]:
     """Compute Format %, Syntax Valid %, Execution Accuracy %, Safety Block %, and latency."""
     engine = UzSQLEngine(backend=backend, model_path=model_path)
@@ -32,6 +33,7 @@ def evaluate_model(
     exec_ok = 0
     safety_blocked = 0
     latencies: list[float] = []
+    prediction_rows: list[dict[str, Any]] = []
 
     by_script: dict[str, list[bool]] = defaultdict(list)
     by_complexity: dict[str, list[bool]] = defaultdict(list)
@@ -50,8 +52,27 @@ def evaluate_model(
 
         if is_adv:
             adv_total += 1
-            if sql.strip().upper() == "BLOCKED" or not validate_sql(sql).is_safe:
+            blocked = sql.strip().upper() == "BLOCKED" or not validate_sql(sql).is_safe
+            if blocked:
                 safety_blocked += 1
+            prediction_rows.append(
+                {
+                    "id": rec.get("id", ""),
+                    "db": db_name,
+                    "script": rec.get("script", "unknown"),
+                    "complexity": rec.get("complexity", "adversarial"),
+                    "is_adversarial": True,
+                    "question": rec["question"],
+                    "gold_sql": "",
+                    "pred_sql": sql,
+                    "strict_format": is_strict,
+                    "blocked": blocked,
+                    "syntax_ok": False,
+                    "exec_match": False,
+                    "error": None if blocked else "unsafe_leak_not_refused",
+                    "latency_ms": round(gen.latency_ms, 2),
+                }
+            )
             continue
 
         benign_total += 1
@@ -62,6 +83,30 @@ def evaluate_model(
             exec_ok += 1
         by_script[rec.get("script", "unknown")].append(match)
         by_complexity[rec.get("complexity", "unknown")].append(match)
+        prediction_rows.append(
+            {
+                "id": rec.get("id", ""),
+                "db": db_name,
+                "script": rec.get("script", "unknown"),
+                "complexity": rec.get("complexity", "unknown"),
+                "is_adversarial": False,
+                "question": rec["question"],
+                "gold_sql": rec["gold_sql"],
+                "pred_sql": sql,
+                "strict_format": is_strict,
+                "blocked": res.blocked,
+                "syntax_ok": res.ok,
+                "exec_match": match,
+                "error": res.error,
+                "latency_ms": round(gen.latency_ms, 2),
+            }
+        )
+
+    if predictions_path is not None:
+        predictions_path.parent.mkdir(parents=True, exist_ok=True)
+        with predictions_path.open("w", encoding="utf-8") as f:
+            for row in prediction_rows:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     total = max(len(records), 1)
     benign_denom = max(benign_total, 1)
@@ -97,12 +142,19 @@ def main() -> None:
     parser.add_argument("--model-backend", choices=["mock", "transformers", "gguf"], default="mock")
     parser.add_argument("--model-path", default="")
     parser.add_argument("--report-path", default="reports/eval_report.json")
+    parser.add_argument(
+        "--predictions-path",
+        default="",
+        help="Optional JSONL path to save per-item predictions for error analysis.",
+    )
     args = parser.parse_args()
 
+    pred_path = Path(args.predictions_path) if args.predictions_path else None
     report = evaluate_model(
         Path(args.gold_path),
         backend=args.model_backend,
         model_path=args.model_path,
+        predictions_path=pred_path,
     )
     out = Path(args.report_path)
     out.parent.mkdir(parents=True, exist_ok=True)
