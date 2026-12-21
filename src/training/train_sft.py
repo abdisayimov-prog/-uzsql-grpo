@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import inspect
 from pathlib import Path
 from typing import Any
 
@@ -110,7 +111,7 @@ def train_sft(config_path: str) -> None:
         model_name,
         quantization_config=bnb_config,
         device_map="auto",
-        torch_dtype=compute_dtype,
+        dtype=compute_dtype,
     )
     model.config.use_cache = False
     model = prepare_model_for_kbit_training(model)
@@ -147,6 +148,13 @@ def train_sft(config_path: str) -> None:
     output_dir = Path(cfg["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
 
+    ta_params = inspect.signature(TrainingArguments.__init__).parameters
+    warmup_kwargs = (
+        {"warmup_ratio": tr_cfg["warmup_ratio"]}
+        if "warmup_ratio" in ta_params
+        else {"warmup_steps": float(tr_cfg["warmup_ratio"])}
+    )
+
     train_args = TrainingArguments(
         output_dir=str(output_dir),
         run_name=cfg["run_name"],
@@ -156,7 +164,7 @@ def train_sft(config_path: str) -> None:
         gradient_accumulation_steps=tr_cfg["gradient_accumulation_steps"],
         learning_rate=float(tr_cfg["learning_rate"]),
         lr_scheduler_type=tr_cfg["lr_scheduler_type"],
-        warmup_ratio=tr_cfg["warmup_ratio"],
+        **warmup_kwargs,
         weight_decay=tr_cfg["weight_decay"],
         logging_steps=tr_cfg["logging_steps"],
         eval_strategy="steps",

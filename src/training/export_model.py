@@ -18,7 +18,7 @@ def merge_adapter(base_model: str, adapter_path: str, output_dir: str) -> None:
     tokenizer = AutoTokenizer.from_pretrained(adapter_path)
     model = AutoModelForCausalLM.from_pretrained(
         base_model,
-        torch_dtype=torch.float16,
+        dtype=torch.float16,
         device_map="cpu",
     )
     merged = PeftModel.from_pretrained(model, adapter_path).merge_and_unload()

@@ -89,7 +89,7 @@ def train_grpo(config_path: str) -> None:
         gradient_checkpointing=tr_cfg["gradient_checkpointing"],
         seed=tr_cfg["seed"],
         report_to=tr_cfg["report_to"],
-        model_init_kwargs={"quantization_config": bnb_config, "device_map": "auto", "torch_dtype": dtype},
+        model_init_kwargs={"quantization_config": bnb_config, "device_map": "auto", "dtype": dtype},
     )
 
     trainer = GRPOTrainer(
