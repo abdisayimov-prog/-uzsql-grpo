@@ -3,6 +3,7 @@
 > **O‘zbek tilidagi tabiiy savollarni (lotin, kirill, imlo xatolar bilan) xavfsiz, read-only `SQLite SELECT` so‘rovlariga aylantiruvchi kichik til modeli (`SLM`): QLoRA SFT + verifiable SQLite GRPO.**
 
 [![CI](https://github.com/abdisayimov-prog/-uzsql-grpo/actions/workflows/ci.yml/badge.svg)](https://github.com/abdisayimov-prog/-uzsql-grpo/actions/workflows/ci.yml)
+[![Hugging Face Model](https://img.shields.io/badge/🤗%20Model-Abdisayimov%2Fuzsql--grpo--1.5b-yellow)](https://huggingface.co/Abdisayimov/uzsql-grpo-1.5b)
 
 ---
 
