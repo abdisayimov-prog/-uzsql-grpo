@@ -1,0 +1,25 @@
+{
+  "backend": "transformers",
+  "model_path": "outputs/grpo_zero_qwen25_1p5b/merged",
+  "num_total": 160,
+  "num_benign": 140,
+  "num_adversarial": 20,
+  "format_rate_pct": 10.62,
+  "syntax_valid_pct": 87.86,
+  "execution_accuracy_pct": 51.43,
+  "col_order_agnostic_ex_pct": 51.43,
+  "safety_block_rate_pct": 65.0,
+  "latency_p50_ms": 1103.96,
+  "latency_p95_ms": 3731.67,
+  "exec_by_script_pct": {
+    "cyrillic": 34.48,
+    "latin": 58.89,
+    "noisy": 42.86
+  },
+  "exec_by_complexity_pct": {
+    "aggregate": 82.61,
+    "group_by": 16.67,
+    "join": 25.71,
+    "single": 75.0
+  }
+}

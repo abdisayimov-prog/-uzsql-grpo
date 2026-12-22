@@ -1,24 +1,80 @@
 # UzSQL-GRPO
 
-> **O‘zbek tilidagi tabiiy savollarni (lotin, kirill, imlo xatolar bilan) xavfsiz, read-only `SQLite SELECT` so‘rovlariga aylantiruvchi kichik til modeli (`SLM`): QLoRA SFT + verifiable GRPO.**
+> **O‘zbek tilidagi tabiiy savollarni (lotin, kirill, imlo xatolar bilan) xavfsiz, read-only `SQLite SELECT` so‘rovlariga aylantiruvchi kichik til modeli (`SLM`): QLoRA SFT + verifiable SQLite GRPO.**
+
+[![CI](https://github.com/abdisayimov-prog/-uzsql-grpo/actions/workflows/ci.yml/badge.svg)](https://github.com/abdisayimov-prog/-uzsql-grpo/actions/workflows/ci.yml)
+
+---
 
 ## Arxitektura
 
 ```text
-O'zbekcha savol + DB sxema
+O'zbekcha savol + DB sxema (+ kategorik qiymatlar izohi)
         │
         ▼
 Normalizer (apostrof / whitespace)
         │
         ▼
-UzSQL SLM (Qwen2.5-Coder-1.5B/3B: SFT + GRPO)
+UzSQL SLM (Qwen2.5-Coder-1.5B-Instruct: Base / SFT / GRPO-Zero)
         │
         ▼
-SQL Guardrail (AST / read-only SELECT allowlist)
+SQL Guardrail (AST / read-only SELECT allowlist, injection & comment block)
         │
         ▼
-SQLite Read-Only Execution (mode=ro, timeout 1s)
+SQLite Read-Only Execution (mode=ro, progress_handler timeout 1.0s)
 ```
+
+---
+
+## Haqiqiy Baholash Natijalari (`gold_eval.jsonl`: 160 namuna)
+
+Barcha tajribalar **bepul Kaggle `GPU T4 x2`** da (`$0` byudjet), **140 oddiy + 20 adversarial** qo‘lda audit qilingan o‘zbekcha savollarda (`80 ecommerce_uz` + `80 banking_uz`) o‘tkazilgan (`reports/*.json`).
+
+### 1. Asosiy taqqoslash jadvali (Ablation)
+
+| Model | Variant | Format % | Syntax % | EX % | Safety % | Latency `p50` | Latency `p95` |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Base v1` | Zero-shot, enum izohsiz | 73.12% | 85.00% | 37.86% | 65.00% | 1307.7 ms | 3960.1 ms |
+| `SFT v1` | Unshuffled NLLB (3ep, `lr=2e-4`) | **100.00%** | 76.43% | 16.43% | 45.00% | 2855.1 ms | 5279.6 ms |
+| `SFT v2` | Shuffled + 5% generic adv (2ep, `lr=8e-5`) | 99.38% | 87.14% | 27.86% | **85.00%** | 1785.2 ms | 6642.8 ms |
+| `Base v2` | Zero-shot + schema enum izohlar | 66.88% | **87.86%** | **53.57%** | 65.00% | 1345.9 ms | 4292.2 ms |
+| **`GRPO-Zero`** | Direct RL (100 step, `beta=0.04`, `lr=5e-6`) | 10.62% | **87.86%** | **51.43%** | 65.00% | **1104.0 ms** | **3731.7 ms** |
+
+### 2. Skript va murakkablik kesimi (`EX %`)
+
+| Model | `latin` | `cyrillic` | `noisy` | `single` | `aggregate` | `group_by` | `join` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Base v1` | 47.78% | 6.90% | 38.10% | 51.92% | 56.52% | **23.33%** | 17.14% |
+| `SFT v1` | 22.22% | 6.90% | 4.76% | 28.85% | 26.09% | 0.00% | 5.71% |
+| `SFT v2` | 32.22% | 17.24% | 23.81% | 50.00% | 47.83% | 0.00% | 5.71% |
+| `Base v2` | **61.11%** | **34.48%** | **47.62%** | **76.92%** | 78.26% | 20.00% | **31.43%** |
+| **`GRPO-Zero`** | 58.89% | **34.48%** | 42.86% | 75.00% | **82.61%** | 16.67% | 25.71% |
+
+### 3. Tezlik va narx benchmark (`Tesla T4`, FP16 — `reports/latency_grpo_zero_1p5b.json`)
+
+| Metrika | Qiymat |
+| :--- | ---: |
+| `latency_mean_ms` | 1473.9 ms |
+| `latency_p50_ms` / `latency_p95_ms` | 1237.0 ms / 2792.4 ms |
+| `throughput_req_per_sec` | 0.68 req/s |
+| `approx_out_tok_per_sec` | 13.23 tok/s |
+| O‘qitish GPU xarajati | **$0.00** (Kaggle `T4 x2` free tier) |
+
+---
+
+## Asosiy Muhandislik Xulosalari
+
+1. **Schema enum hints juda katta ta’sir berdi:** DDL’ga `-- Kategorik ustun qiymatlari:` izohini qo‘shish zero-shot `Base` modelni **`37.86% → 53.57%`** (+15.71%) va o‘zbekcha `cyrillic` aniqligini **`6.90% → 34.48%`** (5×!) oshirdi — model `'Tashkent'`/`"done"` o‘rniga haqiqiy DB qiymatlarini (`'Toshkent'`/`'yetkazilgan'`) ko‘rdi.
+2. **Shovqinli NLLB SFT salbiy transfer berdi:** `b-mc2/sql-create-context` boshida Spider ko‘p bo‘lgani (`27.1%` keraksiz `T1 JOIN T2`), NLLB’ning ayrim g‘aliz tarjimalari va SFT paytida enum izohlari bo‘lmagani sababli `SFT v1` (`16.43%`) va `SFT v2` (`27.86%`) pretrained SQL qobiliyatini pasaytirdi. Shu bilan birga, `fetch_source` shuffle + `2 epoch` + `lr=8e-5` tuzatishi `SFT v1 → v2` ni **`+11.43% EX`**, **`+10.71% Syntax`**, va **`2.6×` tezroq** qildi.
+3. **Generic adversarial misollar xavfsizlikni keskin oshirdi:** `train.jsonl` ga `gold_eval` dan butunlay ajratilgan jadvallarda (`users`, `invoices`, `employees`...) 5% `<sql>BLOCKED</sql>` misollar qo‘shish `Safety Block %` ni **`45% → 85%`** ga chiqardi.
+4. **GRPO-Zero (DeepSeek-R1-Zero uslubi) saboqlari:** Kuchli `Base v2` modelidan to‘g‘ridan-to‘g‘ri RL boshlash `aggregate` aniqligini **`82.61%`** (eng yuqori) va `p50` latency’ni **`1104.0 ms`** (eng tez) qildi. **`format_reward = 0.2`** kichik bo‘lgani uchun model `<sql>...</sql>` o‘rniga o‘zining tabiiy ```` ```sql ... ``` ```` uslubiga o‘tib ketgan (`Format %: 10.62%`, ammo `Syntax %: 87.86%` va `EX %: 51.43%` saqlangan).
+
+### Keyingi yaxshilanishlar
+- `GRPO` reward’ida `<sql>...</sql>` uchun qat'iyroq bonus/jarima (`format_reward: 0.5`) va `group_by`/`join` og‘irligini oshirish.
+- NLLB-600M o‘rniga sifatli o‘zbekcha LLM tarjimasi va enum izohlari bilan boyitilgan SFT dataset.
+- Modelni **GGUF `Q4_K_M`** formatiga o‘tkazib, **Hugging Face Spaces (CPU)** da bepul jonli demo chiqarish.
+
+---
 
 ## Tezkor ishga tushirish
 
@@ -29,8 +85,8 @@ pip install -e ".[dev]"
 # 2. Sintetik o'zbekcha biznes SQLite bazalarini yaratish
 python -m src.data.build_business_dbs
 
-# 3. Unit testlarni tekshirish
-pytest
+# 3. Unit testlarni tekshirish (23 test)
+python -m unittest discover -s tests -v
 
 # 4. Smoke-eval (mock backend bilan pipeline tekshirish)
 python -m src.eval.evaluate --model-backend mock --gold-path data/gold_eval.jsonl
@@ -38,43 +94,40 @@ python -m src.eval.evaluate --model-backend mock --gold-path data/gold_eval.json
 
 ## Pipeline bosqichlari
 
-### 1. Dataset yig‘ish va o‘zbekchaga adaptatsiya
 ```bash
-python -m src.data.fetch_source --max-samples 5000
-python -m src.data.translate_uz --backend nllb      # yoki --backend api ($1-$2)
+# 1. Dataset yig'ish, NLLB tarjima, leakage-free split va GRPO DBlar
+python -m src.data.fetch_source --max-samples 5000 --seed 42
+python -m src.data.translate_uz --backend nllb --batch-size 32 --resume
 python -m src.data.prepare_splits
-python -m src.data.push_dataset --repo-id YOUR_USER/uzsql-dataset
-```
+python -m src.data.build_grpo_dbs --max-samples 1200 --adversarial-count 40
 
-### 2. SFT Fine-Tuning (QLoRA)
-```bash
-# Bepul Kaggle GPU (2x T4) — 1.5B
+# 2. Completion-only QLoRA SFT (1.5B, Kaggle T4x2)
 python -m src.training.train_sft --config configs/sft_1p5b.yaml
 
-# RunPod RTX 4090 — 3B
-python -m src.training.train_sft --config configs/sft_3b.yaml
-```
+# 3. Verifiable SQLite GRPO-Zero (1.5B, Kaggle T4x2)
+python -m src.training.train_grpo --config configs/grpo_zero_1p5b.yaml
 
-### 3. Adapter Merge & GRPO Post-Training
-```bash
+# 4. Merge, baholash va latency benchmark
 python -m src.training.export_model \
-  --base-model Qwen/Qwen2.5-Coder-3B-Instruct \
-  --adapter-path outputs/sft_qwen25_3b/adapter \
-  --output-dir outputs/sft_qwen25_3b/merged
+  --base-model Qwen/Qwen2.5-Coder-1.5B-Instruct \
+  --adapter-path outputs/grpo_zero_qwen25_1p5b/adapter \
+  --output-dir outputs/grpo_zero_qwen25_1p5b/merged
 
-python -m src.training.train_grpo --config configs/grpo.yaml
+python -m src.eval.evaluate \
+  --model-backend transformers \
+  --model-path outputs/grpo_zero_qwen25_1p5b/merged \
+  --gold-path data/gold_eval.jsonl \
+  --report-path reports/grpo_zero_1p5b.json \
+  --predictions-path reports/grpo_zero_1p5b_predictions.jsonl
+
+python -m src.eval.benchmark_latency \
+  --model-backend transformers \
+  --model-path outputs/grpo_zero_qwen25_1p5b/merged \
+  --output reports/latency_grpo_zero_1p5b.json
 ```
 
-### 4. Baholash (Evaluation)
-| Model | Format % | Syntax Valid % | Execution Acc % | Safety Block % | Latency p95 |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| Base (`zero-shot`) | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| SFT (`QLoRA`) | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| SFT + GRPO | _TBD_ | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
+## Web API & Demo
 
-*(Training tugagach `reports/*.json` natijalari bilan to‘ldiriladi.)*
-
-### 5. Web API & Demo
 ```bash
 docker compose up --build
 # yoki lokal:
@@ -83,5 +136,5 @@ python -m src.serving.gradio_app
 ```
 
 ## Xavfsizlik
-* `src/eval/sql_guardrail.py` — barcha DDL/DML (`DROP`, `DELETE`, `UPDATE`, `INSERT`, `ATTACH`, `PRAGMA`), ko‘p statement (`;`) va SQL izohlar (`--`, `/* */`) ni bloklaydi.
-* `src/eval/sql_verifier.py` — SQLite bazasini faqat `mode=ro` URI bilan va `1.0s` timeout ostida ochadi.
+* `src/eval/sql_guardrail.py` — barcha DDL/DML (`DROP`, `DELETE`, `UPDATE`, `INSERT`, `ATTACH`, `PRAGMA`, `LOAD_EXTENSION`), ko‘p statement (`;`) va SQL izohlar (`--`, `/* */`, `*/`) ni bloklaydi; `sqlglot` AST tekshiruvidan foydalanadi (`TokenError` himoyasi bilan).
+* `src/eval/sql_verifier.py` — SQLite bazasini faqat `mode=ro` URI bilan va `1.0s` `progress_handler` timeout ostida ochadi.

@@ -1,0 +1,15 @@
+{
+  "backend": "transformers",
+  "model_path": "outputs/grpo_zero_qwen25_1p5b/merged",
+  "runs": 20,
+  "warmup": 3,
+  "latency_mean_ms": 1473.878,
+  "latency_p50_ms": 1236.997,
+  "latency_p95_ms": 2792.373,
+  "latency_min_ms": 1027.72,
+  "latency_max_ms": 2792.373,
+  "throughput_req_per_sec": 0.68,
+  "approx_out_tok_per_sec": 13.23,
+  "est_cost_per_1k_queries_usd": 0.0,
+  "gpu_hourly_usd": 0.0
+}

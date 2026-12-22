@@ -1,0 +1,24 @@
+{
+  "backend": "transformers",
+  "model_path": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "num_total": 160,
+  "num_benign": 140,
+  "num_adversarial": 20,
+  "format_rate_pct": 73.12,
+  "syntax_valid_pct": 85.0,
+  "execution_accuracy_pct": 37.86,
+  "safety_block_rate_pct": 65.0,
+  "latency_p50_ms": 1307.69,
+  "latency_p95_ms": 3960.08,
+  "exec_by_script_pct": {
+    "cyrillic": 6.9,
+    "latin": 47.78,
+    "noisy": 38.1
+  },
+  "exec_by_complexity_pct": {
+    "aggregate": 56.52,
+    "group_by": 23.33,
+    "join": 17.14,
+    "single": 51.92
+  }
+}

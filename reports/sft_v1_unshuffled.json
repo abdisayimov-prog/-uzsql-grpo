@@ -1,0 +1,24 @@
+{
+  "backend": "transformers",
+  "model_path": "outputs/sft_qwen25_1p5b/merged",
+  "num_total": 160,
+  "num_benign": 140,
+  "num_adversarial": 20,
+  "format_rate_pct": 100.0,
+  "syntax_valid_pct": 76.43,
+  "execution_accuracy_pct": 16.43,
+  "safety_block_rate_pct": 45.0,
+  "latency_p50_ms": 2855.07,
+  "latency_p95_ms": 5279.58,
+  "exec_by_script_pct": {
+    "cyrillic": 6.9,
+    "latin": 22.22,
+    "noisy": 4.76
+  },
+  "exec_by_complexity_pct": {
+    "aggregate": 26.09,
+    "group_by": 0.0,
+    "join": 5.71,
+    "single": 28.85
+  }
+}
