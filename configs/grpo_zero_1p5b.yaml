@@ -27,9 +27,9 @@ training:
   gradient_accumulation_steps: 2
   learning_rate: 5.0e-6
   beta: 0.04                 # Strong KL anchor to preserve 53.57% base SQL ability
-  max_steps: 200             # ~20 min on Kaggle T4 (200 * 8 = 1600 rollouts)
+  max_steps: 100             # ~44 min on Kaggle T4 (100 * 8 = 800 rollouts)
   logging_steps: 10
-  save_steps: 100
+  save_steps: 50
   bf16: false
   fp16: true
   gradient_checkpointing: true

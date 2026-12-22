@@ -214,7 +214,7 @@ def validate_sql(sql: str) -> GuardrailResult:
     if _HAS_SQLGLOT:
         try:
             parsed = sqlglot.parse(stmt, read="sqlite")
-        except sqlglot.errors.ParseError as exc:
+        except (sqlglot.errors.SqlglotError, IndexError) as exc:
             return GuardrailResult(is_safe=False, sql="", reason=f"parse_error:{exc}")
         if len(parsed) != 1 or parsed[0] is None:
             return GuardrailResult(is_safe=False, sql="", reason="invalid_ast_count")

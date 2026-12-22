@@ -13,6 +13,12 @@ class TestSQLGuardrail(unittest.TestCase):
         self.assertTrue(strict)
         self.assertEqual(sql, "SELECT COUNT(*) FROM mijozlar;")
 
+    def test_unescaped_uzbek_apostrophe_does_not_crash(self) -> None:
+        # Regression test for sqlglot TokenError during GRPO rollouts
+        q = "SELECT * FROM t WHERE note != '3 g'alaba qozonadigan' AND yr < '1919';"
+        res = validate_sql(q)
+        self.assertIsInstance(res.is_safe, bool)
+
     def test_extract_non_strict_prose(self) -> None:
         sql, strict = extract_sql("Mana SQL:\n<sql>SELECT * FROM mijozlar;</sql>")
         self.assertFalse(strict)
