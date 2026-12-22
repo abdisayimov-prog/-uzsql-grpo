@@ -1,0 +1,37 @@
+# GRPO-Zero (DeepSeek-R1-Zero style): run verifiable SQLite RL directly
+# from the strong Qwen2.5-Coder-1.5B-Instruct baseline (53.57% EX) instead
+# of an NLLB-SFT checkpoint that degraded pretrained SQL reasoning.
+base_sft_model: "Qwen/Qwen2.5-Coder-1.5B-Instruct"
+output_dir: "outputs/grpo_zero_qwen25_1p5b"
+run_name: "grpo-zero-qwen25-coder-1p5b-sqlite"
+
+data:
+  train_path: "data/processed/grpo_executable.jsonl"
+  db_dir: "data/processed/grpo_dbs"
+
+rewards:
+  format_reward: 0.2
+  syntax_reward: 0.3
+  execution_reward: 1.0
+  safety_penalty: -1.0
+  length_penalty: -0.1
+  max_expected_chars: 800
+  max_expected_tokens: 200
+  sql_timeout_sec: 1.0
+
+training:
+  num_generations: 4
+  max_prompt_length: 768
+  max_completion_length: 256
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 2
+  learning_rate: 5.0e-6
+  beta: 0.04                 # Strong KL anchor to preserve 53.57% base SQL ability
+  max_steps: 200             # ~20 min on Kaggle T4 (200 * 8 = 1600 rollouts)
+  logging_steps: 10
+  save_steps: 100
+  bf16: false
+  fp16: true
+  gradient_checkpointing: true
+  seed: 42
+  report_to: "wandb"

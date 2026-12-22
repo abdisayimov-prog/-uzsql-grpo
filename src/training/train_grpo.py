@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import inspect
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +43,7 @@ def train_grpo(config_path: str) -> None:
     tokenizer = AutoTokenizer.from_pretrained(model_path, trust_remote_code=False)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.padding_side = "left"
     reward_fn = make_grpo_reward_func(weights, tokenizer=tokenizer)
 
     ds = load_dataset("json", data_files={"train": cfg["data"]["train_path"]})["train"]
@@ -74,26 +76,29 @@ def train_grpo(config_path: str) -> None:
         task_type="CAUSAL_LM",
     )
 
-    grpo_args = GRPOConfig(
-        output_dir=cfg["output_dir"],
-        run_name=cfg["run_name"],
-        num_generations=tr_cfg["num_generations"],
-        max_prompt_length=tr_cfg["max_prompt_length"],
-        max_completion_length=tr_cfg["max_completion_length"],
-        per_device_train_batch_size=tr_cfg["per_device_train_batch_size"],
-        gradient_accumulation_steps=tr_cfg["gradient_accumulation_steps"],
-        learning_rate=float(tr_cfg["learning_rate"]),
-        beta=float(tr_cfg["beta"]),
-        max_steps=tr_cfg["max_steps"],
-        logging_steps=tr_cfg["logging_steps"],
-        save_steps=tr_cfg["save_steps"],
-        bf16=tr_cfg["bf16"],
-        fp16=tr_cfg["fp16"],
-        gradient_checkpointing=tr_cfg["gradient_checkpointing"],
-        seed=tr_cfg["seed"],
-        report_to=tr_cfg["report_to"],
-        model_init_kwargs={"quantization_config": bnb_config, "device_map": "auto", "dtype": dtype},
-    )
+    grpo_params = inspect.signature(GRPOConfig.__init__).parameters
+    grpo_kwargs: dict[str, Any] = {
+        "output_dir": cfg["output_dir"],
+        "run_name": cfg["run_name"],
+        "num_generations": tr_cfg["num_generations"],
+        "max_completion_length": tr_cfg["max_completion_length"],
+        "per_device_train_batch_size": tr_cfg["per_device_train_batch_size"],
+        "gradient_accumulation_steps": tr_cfg["gradient_accumulation_steps"],
+        "learning_rate": float(tr_cfg["learning_rate"]),
+        "beta": float(tr_cfg["beta"]),
+        "max_steps": tr_cfg["max_steps"],
+        "logging_steps": tr_cfg["logging_steps"],
+        "save_steps": tr_cfg["save_steps"],
+        "bf16": tr_cfg["bf16"],
+        "fp16": tr_cfg["fp16"],
+        "gradient_checkpointing": tr_cfg["gradient_checkpointing"],
+        "seed": tr_cfg["seed"],
+        "report_to": tr_cfg["report_to"],
+        "model_init_kwargs": {"quantization_config": bnb_config, "device_map": "auto", "dtype": dtype},
+    }
+    if "max_prompt_length" in grpo_params:
+        grpo_kwargs["max_prompt_length"] = tr_cfg["max_prompt_length"]
+    grpo_args = GRPOConfig(**grpo_kwargs)
 
     trainer = GRPOTrainer(
         model=model_path,
