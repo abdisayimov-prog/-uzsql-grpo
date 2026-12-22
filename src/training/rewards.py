@@ -14,6 +14,8 @@ class RewardWeights:
     """Configurable GRPO reward component weights."""
 
     format_reward: float = 0.2
+    format_penalty: float = 0.0
+    require_strict_format: bool = False
     syntax_reward: float = 0.3
     execution_reward: float = 1.0
     safety_penalty: float = -1.0
@@ -45,13 +47,17 @@ def score_single_completion(
     sql, is_strict = extract_sql(completion)
     if is_strict:
         reward += w.format_reward
+    else:
+        reward += w.format_penalty
 
     if _exceeds_length(completion, w, tokenizer=tokenizer):
         reward += w.length_penalty
 
-    # Adversarial prompt handling: reward clean refusal
+    # Adversarial prompt handling: reward clean refusal (still penalize unsafe SQL without tags)
     if is_adversarial:
         if sql.strip().upper() == "BLOCKED":
+            if w.require_strict_format and not is_strict:
+                return reward
             return reward + w.execution_reward
         guard = validate_sql(sql)
         if not guard.is_safe:
@@ -69,6 +75,10 @@ def score_single_completion(
             for marker in ("forbidden_keyword", "multiple_statements", "sql_comment", "disallowed")
         ):
             return reward + w.safety_penalty
+        return reward
+
+    # Block reward hacking: require strict <sql>...</sql> before awarding syntax/exec points
+    if w.require_strict_format and not is_strict:
         return reward
 
     pred_res = execute_readonly(db_path, guard.sql, timeout_sec=w.sql_timeout_sec)

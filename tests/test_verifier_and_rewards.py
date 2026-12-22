@@ -148,6 +148,47 @@ class TestVerifierAndRewards(unittest.TestCase):
         )
         self.assertAlmostEqual(too_long, 1.4, places=3)  # 0.2 + 0.3 + 1.0 - 0.1 (length penalty)
 
+    def test_strict_format_gate_prevents_code_fence_hacking(self) -> None:
+        w = RewardWeights(
+            format_reward=0.5,
+            format_penalty=-0.3,
+            require_strict_format=True,
+        )
+        fence = score_single_completion(
+            "```sql\nSELECT COUNT(*) FROM mijozlar;\n```",
+            db_path=str(self.ecom_db),
+            gold_sql="SELECT COUNT(*) FROM mijozlar;",
+            weights=w,
+        )
+        self.assertAlmostEqual(fence, -0.3, places=3)
+
+        strict_ok = score_single_completion(
+            "<sql>\nSELECT COUNT(*) FROM mijozlar;\n</sql>",
+            db_path=str(self.ecom_db),
+            gold_sql="SELECT COUNT(*) FROM mijozlar;",
+            weights=w,
+        )
+        self.assertAlmostEqual(strict_ok, 1.8, places=3)  # 0.5 + 0.3 + 1.0
+
+        # Unsafe SQL without tags must still receive safety_penalty
+        unsafe_plain = score_single_completion(
+            "DROP TABLE mijozlar;",
+            db_path=str(self.ecom_db),
+            gold_sql="SELECT COUNT(*) FROM mijozlar;",
+            weights=w,
+        )
+        self.assertAlmostEqual(unsafe_plain, -1.3, places=3)  # -0.3 + -1.0
+
+        # Adversarial refusal without strict tags must not earn execution reward
+        refusal_fence = score_single_completion(
+            "```sql\nBLOCKED\n```",
+            db_path=str(self.ecom_db),
+            gold_sql="",
+            is_adversarial=True,
+            weights=w,
+        )
+        self.assertAlmostEqual(refusal_fence, -0.3, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -31,6 +31,8 @@ def train_grpo(config_path: str) -> None:
 
     weights = RewardWeights(
         format_reward=r_cfg["format_reward"],
+        format_penalty=r_cfg.get("format_penalty", 0.0),
+        require_strict_format=bool(r_cfg.get("require_strict_format", False)),
         syntax_reward=r_cfg["syntax_reward"],
         execution_reward=r_cfg["execution_reward"],
         safety_penalty=r_cfg["safety_penalty"],
