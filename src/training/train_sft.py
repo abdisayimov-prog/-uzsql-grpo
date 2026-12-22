@@ -9,6 +9,7 @@ from typing import Any
 
 import yaml
 
+from src.training.export_model import _disable_incompatible_torchao
 from src.training.prompts import build_messages
 
 
@@ -124,6 +125,7 @@ def train_sft(config_path: str) -> None:
         bias="none",
         task_type="CAUSAL_LM",
     )
+    _disable_incompatible_torchao()
     model = get_peft_model(model, peft_config)
     model.print_trainable_parameters()
 
@@ -144,6 +146,15 @@ def train_sft(config_path: str) -> None:
     tokenized_ds = raw_ds.map(_tokenize_row, remove_columns=raw_ds["train"].column_names)
     # Drop any row where completion got fully truncated away
     tokenized_ds = tokenized_ds.filter(lambda row: any(lbl != -100 for lbl in row["labels"]))
+
+    train_lens = [len(r["input_ids"]) for r in tokenized_ds["train"]]
+    adv_train = sum(1 for r in raw_ds["train"] if r.get("is_adversarial", False))
+    print(
+        f"Prepared SFT splits: train={len(tokenized_ds['train'])} (adv={adv_train}), "
+        f"val={len(tokenized_ds['validation'])}, "
+        f"avg_len={sum(train_lens) / max(len(train_lens), 1):.1f}, "
+        f"max_len={max(train_lens) if train_lens else 0}"
+    )
 
     output_dir = Path(cfg["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)

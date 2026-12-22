@@ -38,6 +38,24 @@ class TestVerifierAndRewards(unittest.TestCase):
         self.assertTrue(compare_results([(" Toshkent ", 1)], [("Toshkent", 1)], gold_sql="SELECT s, n FROM t"))
         self.assertTrue(compare_results([(None,)], [(None,)], gold_sql="SELECT x FROM t"))
 
+    def test_col_order_agnostic_comparison_and_reward(self) -> None:
+        gold = [("Toshkent", 10), ("Samarqand", 5)]
+        swapped = [(5, "Samarqand"), (10, "Toshkent")]
+        q = "SELECT shahar, COUNT(*) FROM mijozlar GROUP BY shahar;"
+        self.assertFalse(compare_results(swapped, gold, gold_sql=q, col_order_agnostic=False))
+        self.assertTrue(compare_results(swapped, gold, gold_sql=q, col_order_agnostic=True))
+        # Ordered query must still enforce row order even when col_order_agnostic=True
+        q_ord = "SELECT shahar, COUNT(*) FROM mijozlar GROUP BY shahar ORDER BY 2 DESC;"
+        self.assertFalse(compare_results(swapped, gold, gold_sql=q_ord, col_order_agnostic=True))
+        # GRPO reward credits swapped-column GROUP BY output
+        score = score_single_completion(
+            "<sql>\nSELECT COUNT(*), shahar FROM mijozlar GROUP BY shahar;\n</sql>",
+            db_path=str(self.ecom_db),
+            gold_sql=q,
+            weights=RewardWeights(),
+        )
+        self.assertAlmostEqual(score, 1.5, places=3)
+
     def test_all_gold_eval_benign_queries_execute_cleanly(self) -> None:
         gold_path = Path("data/gold_eval.jsonl")
         records = [json.loads(line) for line in gold_path.read_text(encoding="utf-8").splitlines() if line.strip()]

@@ -25,3 +25,8 @@ CREATE TABLE IF NOT EXISTS buyurtmalar (
     FOREIGN KEY (mijoz_id) REFERENCES mijozlar (id),
     FOREIGN KEY (mahsulot_id) REFERENCES mahsulotlar (id)
 );
+
+-- Kategorik ustun qiymatlari (SQLite WHERE uchun aynan shu yozilishdan foydalaning):
+-- mijozlar.shahar: 'Toshkent', 'Samarqand', 'Buxoro', 'Farg''ona', 'Andijon', 'Namangan', 'Xorazm'
+-- mahsulotlar.kategoriya: 'Elektronika', 'Kiyim', 'Uy-ro''zg''or', 'Kitoblar'
+-- buyurtmalar.holat: 'yetkazilgan', 'jarayonda', 'bekor_qilingan'

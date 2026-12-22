@@ -43,13 +43,18 @@ def fetch_and_filter(
     max_samples: int = 5000,
     max_tables: int = 3,
     max_schema_chars: int = 1200,
+    max_join_ratio: float = 0.25,
+    seed: int = 42,
 ) -> int:
-    """Download HF dataset, filter to SQLite-compatible 1-3 table SELECT queries, and save JSONL."""
+    """Download HF dataset, shuffle, filter to SQLite-compatible SELECT queries, and save JSONL."""
     from datasets import load_dataset  # Lazy import so lightweight envs don't need datasets
 
-    ds = load_dataset(dataset_name, split="train")
+    ds = load_dataset(dataset_name, split="train").shuffle(seed=seed)
     seen_pairs: set[str] = set()
     kept = 0
+    join_kept = 0
+    max_join_samples = int(max_samples * max_join_ratio)
+    stats = {"single": 0, "group_by": 0, "having": 0, "join": 0, "order_by": 0, "limit": 0}
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     with output_path.open("w", encoding="utf-8") as f:
@@ -67,6 +72,11 @@ def fetch_and_filter(
             if len(_CREATE_TABLE_RE.findall(context)) > max_tables:
                 continue
 
+            ans_up = answer.upper()
+            is_join = " JOIN " in f" {ans_up} "
+            if is_join and join_kept >= max_join_samples:
+                continue
+
             dedup_key = hashlib.sha1(
                 f"{schema_hash(context)}::{question.lower()}::{answer.lower()}".encode()
             ).hexdigest()
@@ -77,6 +87,20 @@ def fetch_and_filter(
                 continue
 
             seen_pairs.add(dedup_key)
+            if is_join:
+                join_kept += 1
+                stats["join"] += 1
+            else:
+                stats["single"] += 1
+            if "GROUP BY" in ans_up:
+                stats["group_by"] += 1
+            if "HAVING" in ans_up:
+                stats["having"] += 1
+            if "ORDER BY" in ans_up:
+                stats["order_by"] += 1
+            if "LIMIT" in ans_up:
+                stats["limit"] += 1
+
             record = {
                 "schema_hash": schema_hash(context),
                 "context": context,
@@ -86,7 +110,8 @@ def fetch_and_filter(
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
             kept += 1
 
-    print(f"Saved {kept} SQLite-compatible deduplicated samples to {output_path}")
+    print(f"Saved {kept} shuffled SQLite-compatible samples to {output_path}")
+    print(f"Distribution: {stats}")
     return kept
 
 
@@ -97,6 +122,8 @@ def main() -> None:
     parser.add_argument("--max-samples", type=int, default=5000)
     parser.add_argument("--max-tables", type=int, default=3)
     parser.add_argument("--max-schema-chars", type=int, default=1200)
+    parser.add_argument("--max-join-ratio", type=float, default=0.25)
+    parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
     fetch_and_filter(
         dataset_name=args.dataset,
@@ -104,6 +131,8 @@ def main() -> None:
         max_samples=args.max_samples,
         max_tables=args.max_tables,
         max_schema_chars=args.max_schema_chars,
+        max_join_ratio=args.max_join_ratio,
+        seed=args.seed,
     )
 
 

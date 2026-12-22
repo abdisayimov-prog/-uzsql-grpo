@@ -24,3 +24,11 @@ CREATE TABLE IF NOT EXISTS tranzaksiyalar (
     sana TEXT NOT NULL,
     FOREIGN KEY (hisob_id) REFERENCES hisoblar (id)
 );
+
+-- Kategorik ustun qiymatlari (SQLite WHERE uchun aynan shu yozilishdan foydalaning):
+-- klientlar.viloyat: 'Toshkent', 'Samarqand', 'Buxoro', 'Farg''ona', 'Andijon', 'Namangan', 'Xorazm'
+-- klientlar.segment: 'standart', 'premium', 'biznes'
+-- hisoblar.valyuta: 'UZS', 'USD'
+-- hisoblar.holat: 'faol', 'muzlatilgan'
+-- tranzaksiyalar.turi: 'kirim', 'chiqim', 'otkazma', 'tolov'
+-- tranzaksiyalar.izoh: 'Ish haqi', 'Karta o''tkazmasi', 'Kommunal to''lov', 'Market xarid', 'Kredit to''lovi', 'Bonus'

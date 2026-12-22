@@ -78,7 +78,12 @@ def score_single_completion(
     reward += w.syntax_reward
 
     gold_res = execute_readonly(db_path, gold_sql, timeout_sec=w.sql_timeout_sec)
-    if gold_res.ok and compare_results(pred_res.rows, gold_res.rows, gold_sql=gold_sql):
+    if gold_res.ok and compare_results(
+        pred_res.rows,
+        gold_res.rows,
+        gold_sql=gold_sql,
+        col_order_agnostic=True,
+    ):
         reward += w.execution_reward
 
     return reward

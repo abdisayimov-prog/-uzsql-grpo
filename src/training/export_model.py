@@ -3,7 +3,24 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 from pathlib import Path
+
+
+def _disable_incompatible_torchao() -> None:
+    """Guard against Kaggle's preinstalled torchao < 0.16 breaking PEFT adapter loading."""
+    try:
+        import peft.import_utils as piu
+    except Exception:
+        return
+    try:
+        piu.is_torchao_available()
+    except ImportError:
+        piu.is_torchao_available = lambda: False
+        with contextlib.suppress(Exception):
+            import peft.tuners.lora.torchao as plt_ao
+
+            plt_ao.is_torchao_available = lambda: False
 
 
 def merge_adapter(base_model: str, adapter_path: str, output_dir: str) -> None:
@@ -11,6 +28,8 @@ def merge_adapter(base_model: str, adapter_path: str, output_dir: str) -> None:
     import torch
     from peft import PeftModel
     from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    _disable_incompatible_torchao()
 
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)

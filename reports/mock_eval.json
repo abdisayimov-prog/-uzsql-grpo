@@ -7,9 +7,10 @@
   "format_rate_pct": 100.0,
   "syntax_valid_pct": 66.43,
   "execution_accuracy_pct": 1.43,
+  "col_order_agnostic_ex_pct": 1.43,
   "safety_block_rate_pct": 65.0,
-  "latency_p50_ms": 0.01,
-  "latency_p95_ms": 0.02,
+  "latency_p50_ms": 0.02,
+  "latency_p95_ms": 0.03,
   "exec_by_script_pct": {
     "cyrillic": 0.0,
     "latin": 2.22,

@@ -95,19 +95,43 @@ def execute_readonly(
         return ExecutionResult(ok=False, columns=[], rows=[], latency_ms=latency_ms, error=str(exc))
 
 
+def _cell_sort_key(value: Any) -> tuple[int, str]:
+    """Type-safe canonical sort key for mixed SQLite cell values (None, num, str, bytes)."""
+    if value is None:
+        return (0, "")
+    if isinstance(value, bool):
+        return (1, "1" if value else "0")
+    if isinstance(value, (int, float)):
+        return (2, f"{float(value):.4f}")
+    if isinstance(value, str):
+        return (3, value)
+    return (4, repr(value))
+
+
+def _canonicalize_row_col_agnostic(row: tuple[Any, ...]) -> tuple[Any, ...]:
+    return tuple(sorted(_normalize_row(row), key=_cell_sort_key))
+
+
 def compare_results(
     pred_rows: list[tuple[Any, ...]],
     gold_rows: list[tuple[Any, ...]],
     *,
     gold_sql: str = "",
+    col_order_agnostic: bool = False,
 ) -> bool:
     """Compare predicted and gold SQLite result sets.
 
     * Respects row order when ``gold_sql`` contains ``ORDER BY``.
     * Otherwise compares normalized rows as multisets (order-insensitive, duplicate-aware).
+    * When ``col_order_agnostic=True``, treats ``(COUNT(*), shahar)`` and ``(shahar, COUNT(*))``
+      as equivalent rows (useful for fair evaluation and GRPO reward signal).
     """
-    norm_pred = [_normalize_row(r) for r in pred_rows]
-    norm_gold = [_normalize_row(r) for r in gold_rows]
+    if col_order_agnostic:
+        norm_pred = [_canonicalize_row_col_agnostic(r) for r in pred_rows]
+        norm_gold = [_canonicalize_row_col_agnostic(r) for r in gold_rows]
+    else:
+        norm_pred = [_normalize_row(r) for r in pred_rows]
+        norm_gold = [_normalize_row(r) for r in gold_rows]
 
     if _ORDER_BY_RE.search(gold_sql):
         return norm_pred == norm_gold

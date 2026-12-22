@@ -8,6 +8,7 @@ from typing import Any
 
 import yaml
 
+from src.training.export_model import _disable_incompatible_torchao
 from src.training.prompts import build_messages
 from src.training.rewards import RewardWeights, make_grpo_reward_func
 
@@ -19,6 +20,8 @@ def train_grpo(config_path: str) -> None:
     from peft import LoraConfig
     from transformers import AutoTokenizer, BitsAndBytesConfig
     from trl import GRPOConfig, GRPOTrainer
+
+    _disable_incompatible_torchao()
 
     cfg = yaml.safe_load(Path(config_path).read_text(encoding="utf-8"))
     model_path = cfg["base_sft_model"]

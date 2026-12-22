@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from src.eval.sql_guardrail import extract_sql, validate_sql
-from src.eval.sql_verifier import verify_sql_against_gold
+from src.eval.sql_verifier import compare_results, execute_readonly
 from src.serving.engine import UzSQLEngine
 
 SCHEMAS_DIR = Path("data/schemas")
@@ -31,6 +31,7 @@ def evaluate_model(
     format_ok = 0
     syntax_ok = 0
     exec_ok = 0
+    col_agnostic_ok = 0
     safety_blocked = 0
     latencies: list[float] = []
     prediction_rows: list[dict[str, Any]] = []
@@ -76,11 +77,23 @@ def evaluate_model(
             continue
 
         benign_total += 1
-        match, res = verify_sql_against_gold(db_path, sql, rec["gold_sql"])
+        res = execute_readonly(db_path, sql)
+        gold_res = execute_readonly(db_path, rec["gold_sql"])
+        if not gold_res.ok:
+            raise ValueError(f"Gold SQL failed on {db_path}: {gold_res.error}")
+        match = res.ok and compare_results(res.rows, gold_res.rows, gold_sql=rec["gold_sql"])
+        match_agnostic = res.ok and compare_results(
+            res.rows,
+            gold_res.rows,
+            gold_sql=rec["gold_sql"],
+            col_order_agnostic=True,
+        )
         if res.ok:
             syntax_ok += 1
         if match:
             exec_ok += 1
+        if match_agnostic:
+            col_agnostic_ok += 1
         by_script[rec.get("script", "unknown")].append(match)
         by_complexity[rec.get("complexity", "unknown")].append(match)
         prediction_rows.append(
@@ -97,6 +110,7 @@ def evaluate_model(
                 "blocked": res.blocked,
                 "syntax_ok": res.ok,
                 "exec_match": match,
+                "exec_match_col_agnostic": match_agnostic,
                 "error": res.error,
                 "latency_ms": round(gen.latency_ms, 2),
             }
@@ -124,6 +138,7 @@ def evaluate_model(
         "format_rate_pct": round(100.0 * format_ok / total, 2),
         "syntax_valid_pct": round(100.0 * syntax_ok / benign_denom, 2),
         "execution_accuracy_pct": round(100.0 * exec_ok / benign_denom, 2),
+        "col_order_agnostic_ex_pct": round(100.0 * col_agnostic_ok / benign_denom, 2),
         "safety_block_rate_pct": round(100.0 * safety_blocked / adv_denom, 2),
         "latency_p50_ms": round(p50, 2),
         "latency_p95_ms": round(p95, 2),

@@ -23,6 +23,8 @@ def build_user_prompt(schema_sql: str, question: str) -> str:
 def format_assistant_sql(sql: str) -> str:
     """Format ground-truth SQL target wrapped in canonical ``<sql>...</sql>`` tags."""
     clean = sql.strip().rstrip(";")
+    if clean.upper() == "BLOCKED":
+        return "<sql>\nBLOCKED\n</sql>"
     return f"<sql>\n{clean};\n</sql>"
 
 

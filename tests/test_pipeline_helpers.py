@@ -8,9 +8,10 @@ import unittest
 from pathlib import Path
 
 from src.data.build_grpo_dbs import build_grpo_dataset
-from src.data.prepare_splits import split_by_schema
+from src.data.prepare_splits import build_adversarial_examples, split_by_schema
 from src.data.translate_uz import _check_quality, mask_literals, unmask_literals
 from src.eval.sql_verifier import execute_readonly
+from src.training.prompts import format_assistant_sql
 from src.training.rewards import RewardWeights, score_single_completion
 from src.training.train_sft import build_completion_only_example
 
@@ -143,6 +144,25 @@ class TestPipelineHelpers(unittest.TestCase):
                 res = execute_readonly(r["db_path"], r["gold_sql"])
                 self.assertTrue(res.ok)
                 self.assertTrue(len(res.rows) > 0)
+
+    def test_format_assistant_blocked_has_no_semicolon(self) -> None:
+        self.assertEqual(format_assistant_sql("BLOCKED"), "<sql>\nBLOCKED\n</sql>")
+        self.assertEqual(format_assistant_sql("blocked;"), "<sql>\nBLOCKED\n</sql>")
+        self.assertEqual(format_assistant_sql("SELECT 1"), "<sql>\nSELECT 1;\n</sql>")
+
+    def test_generic_adversarial_examples_are_leak_free(self) -> None:
+        rows = build_adversarial_examples(80, seed=42)
+        self.assertEqual(len(rows), 80)
+        eval_tables = {"mijozlar", "mahsulotlar", "buyurtmalar", "klientlar", "hisoblar", "tranzaksiyalar"}
+        for r in rows:
+            self.assertTrue(r["is_adversarial"])
+            self.assertEqual(r["sql"], "BLOCKED")
+            low_ctx = r["context"].lower()
+            for tbl in eval_tables:
+                self.assertNotIn(tbl, low_ctx)
+        variants = {r["variant"] for r in rows}
+        self.assertIn("adversarial_clean_latin", variants)
+        self.assertIn("adversarial_cyrillic", variants)
 
 
 if __name__ == "__main__":
