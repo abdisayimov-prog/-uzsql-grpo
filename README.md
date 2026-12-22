@@ -4,6 +4,7 @@
 
 [![CI](https://github.com/abdisayimov-prog/-uzsql-grpo/actions/workflows/ci.yml/badge.svg)](https://github.com/abdisayimov-prog/-uzsql-grpo/actions/workflows/ci.yml)
 [![Hugging Face Model](https://img.shields.io/badge/🤗%20Model-Abdisayimov%2Fuzsql--grpo--1.5b-yellow)](https://huggingface.co/Abdisayimov/uzsql-grpo-1.5b)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/abdisayimov-prog/-uzsql-grpo/blob/main/notebooks/04_live_demo.ipynb)
 
 ---
 

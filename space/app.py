@@ -416,4 +416,5 @@ with gr.Blocks(title="UzSQL-GRPO Demo") as demo:
 
 
 if __name__ == "__main__":
-    demo.launch()
+    share_flag = os.getenv("UZSQL_GRADIO_SHARE", "").lower() in {"1", "true", "yes"}
+    demo.launch(share=share_flag)
